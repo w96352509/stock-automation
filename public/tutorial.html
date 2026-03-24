@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股市自動化系統 — 完整教學</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e;
+    --green: #3fb950; --red: #f85149; --yellow: #d29922;
+    --blue: #58a6ff; --purple: #bc8cff; --orange: #ffa657;
+  }
+  * { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed; top: 0; left: 0; height: 100vh; width: 260px;
+    background: var(--card); border-right: 1px solid var(--border);
+    overflow-y: auto; z-index: 100; padding: 20px 0;
+  }
+  .sidebar-logo { padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .sidebar-logo h6 { color: var(--blue); margin: 0; font-weight: 700; font-size: 15px; }
+  .sidebar-logo small { color: var(--muted); font-size: 11px; }
+  .nav-section { padding: 0 20px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
+  .nav-link-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 20px; color: var(--muted); text-decoration: none;
+    font-size: 14px; border-left: 3px solid transparent; transition: all .15s;
+  }
+  .nav-link-item:hover, .nav-link-item.active {
+    color: var(--text); background: rgba(88,166,255,.08);
+    border-left-color: var(--blue);
+  }
+  .nav-link-item i { font-size: 15px; width: 18px; text-align: center; }
+
+  /* Main */
+  .main-content { margin-left: 260px; padding: 40px; max-width: 960px; }
+  .section { padding-top: 32px; margin-bottom: 48px; }
+  .section-title {
+    font-size: 26px; font-weight: 700; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-title i { color: var(--blue); }
+  .section-subtitle { color: var(--muted); margin-bottom: 28px; font-size: 15px; }
+
+  /* Cards */
+  .info-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .info-card h6 { color: var(--blue); font-weight: 600; margin-bottom: 12px; }
+
+  /* Steps */
+  .step { display: flex; gap: 16px; margin-bottom: 24px; }
+  .step-num {
+    flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%;
+    background: var(--blue); color: #fff; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-body h6 { margin: 0 0 6px; font-weight: 600; }
+  .step-body p  { color: var(--muted); font-size: 14px; margin: 0; }
+
+  /* Code block */
+  .code-block {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; font-family: 'Consolas', monospace; font-size: 13px;
+    color: var(--green); position: relative; margin: 12px 0;
+  }
+  .code-block .comment { color: var(--muted); }
+  .code-block .key     { color: var(--blue); }
+  .code-block .val     { color: var(--orange); }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    background: var(--border); border: none; color: var(--muted);
+    padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); background: #30363d; }
+
+  /* Arch diagram */
+  .arch-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px 20px; text-align: center; font-size: 13px;
+  }
+  .arch-box .label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .arch-box .name  { font-weight: 700; }
+  .arch-arrow { text-align: center; color: var(--border); font-size: 20px; padding: 4px 0; }
+
+  /* Badge */
+  .badge-file { background: rgba(88,166,255,.15); color: var(--blue); border: 1px solid rgba(88,166,255,.3); padding: 3px 10px; border-radius: 20px; font-size: 12px; font-family: monospace; }
+  .badge-new  { background: rgba(63,185,80,.15); color: var(--green); border: 1px solid rgba(63,185,80,.3); padding: 2px 8px; border-radius: 20px; font-size: 10px; margin-left: 6px; }
+  .badge-tip  { background: rgba(210,153,34,.15); color: var(--yellow); border: 1px solid rgba(210,153,34,.3); padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+
+  /* Table */
+  .doc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .doc-table th { background: #21262d; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; padding: 10px 14px; border: 1px solid var(--border); }
+  .doc-table td { padding: 10px 14px; border: 1px solid var(--border); vertical-align: top; }
+  .doc-table tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+
+  /* Alert box */
+  .alert-info  { background: rgba(88,166,255,.08); border: 1px solid rgba(88,166,255,.3); border-radius: 8px; padding: 14px 16px; color: var(--blue); font-size: 14px; margin: 12px 0; }
+  .alert-warn  { background: rgba(210,153,34,.08); border: 1px solid rgba(210,153,34,.3); border-radius: 8px; padding: 14px 16px; color: var(--yellow); font-size: 14px; margin: 12px 0; }
+  .alert-green { background: rgba(63,185,80,.08); border: 1px solid rgba(63,185,80,.3); border-radius: 8px; padding: 14px 16px; color: var(--green); font-size: 14px; margin: 12px 0; }
+
+  /* Indicator cheatsheet */
+  .indicator-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .indicator-card h6 { font-size: 13px; color: var(--blue); font-weight: 700; margin-bottom: 10px; }
+  .ind-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 13px; }
+  .ind-row:last-child { border: none; }
+  .ind-label { color: var(--muted); }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, rgba(88,166,255,.1) 0%, rgba(188,140,255,.08) 100%);
+    border: 1px solid rgba(88,166,255,.2); border-radius: 12px;
+    padding: 36px; margin-bottom: 32px;
+  }
+  .hero h1 { font-size: 32px; font-weight: 800; }
+  .hero p  { color: var(--muted); font-size: 16px; margin: 0; }
+
+  /* TOC highlight on scroll */
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main-content { margin-left: 0; padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <h6><i class="bi bi-graph-up-arrow me-2"></i>股市自動化系統</h6>
+    <small>系統完整教學 v1.0</small>
+  </div>
+
+  <div class="nav-section">快速導覽</div>
+  <a href="#overview"   class="nav-link-item"><i class="bi bi-grid-3x3-gap"></i>系統概覽</a>
+  <a href="#arch"       class="nav-link-item"><i class="bi bi-diagram-3"></i>架構說明</a>
+  <a href="#quickstart" class="nav-link-item"><i class="bi bi-lightning"></i>快速開始</a>
+
+  <div class="nav-section mt-2">設定</div>
+  <a href="#config"     class="nav-link-item"><i class="bi bi-gear"></i>設定檔說明</a>
+  <a href="#add-stock"  class="nav-link-item"><i class="bi bi-plus-circle"></i>新增股票</a>
+
+  <div class="nav-section mt-2">每日操作</div>
+  <a href="#daily"      class="nav-link-item"><i class="bi bi-calendar-check"></i>每日流程</a>
+  <a href="#dashboard"  class="nav-link-item"><i class="bi bi-display"></i>儀表板操作</a>
+  <a href="#chart"      class="nav-link-item"><i class="bi bi-bar-chart-line"></i>K線圖使用</a>
+  <a href="#report"     class="nav-link-item"><i class="bi bi-robot"></i>Claude AI 分析</a>
+
+  <div class="nav-section mt-2">進階</div>
+  <a href="#indicators" class="nav-link-item"><i class="bi bi-activity"></i>技術指標速查</a>
+  <a href="#schedule"   class="nav-link-item"><i class="bi bi-clock"></i>自動排程</a>
+  <a href="#faq"        class="nav-link-item"><i class="bi bi-question-circle"></i>常見問題</a>
+
+  <div class="mt-4 px-4">
+    <a href="/" class="btn btn-sm btn-outline-primary w-100">
+      <i class="bi bi-arrow-left me-1"></i>回儀表板
+    </a>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main-content">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1><i class="bi bi-book me-3 text-primary"></i>系統完整教學</h1>
+    <p class="mt-2">從安裝到每日操作，一份文件搞定所有設定</p>
+    <div class="mt-3 d-flex gap-2 flex-wrap">
+      <span class="badge-tip">⏱ 閱讀約 10 分鐘</span>
+      <span class="badge-tip">🎯 適合初次使用者</span>
+      <span class="badge-tip">🔧 含進階設定說明</span>
+    </div>
+  </div>
+
+  <!-- ─── 1. 系統概覽 ─── -->
+  <div class="section" id="overview">
+    <div class="section-title"><i class="bi bi-grid-3x3-gap"></i>系統概覽</div>
+    <p class="section-subtitle">這套系統做了什麼？解決了什麼問題？</p>
+
+    <div class="alert-green">
+      <i class="bi bi-check-circle me-2"></i>
+      <strong>一句話說明：</strong>每天早上自動從台灣證交所抓取股票資料，計算技術指標，透過網頁儀表板查看，並透過 Claude AI 生成分析報告存入 Notion、發送 Email。
+    </div>
+
+    <div class="row g-3 mt-2">
+      <div class="col-md-4">
+        <div class="info-card h-100">
+          <h6><i class="bi bi-database me-2"></i>自動資料抓取</h6>
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            使用台灣證交所官方 API（TWSE），免費、穩定、無速率限制。自動抓取股價、本益比、殖利率、歷史 K 線。
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="info-card h-100">
+          <h6><i class="bi bi-bar-chart-line me-2"></i>技術指標計算</h6>
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            本地自動計算 MA5/10/20/60/120、RSI14、KD(9,3,3)、MACD(12,26,9)、布林通道(20,2)。
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="info-card h-100">
+          <h6><i class="bi bi-robot me-2"></i>Claude AI 分析</h6>
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            讀取本地快取資料，Claude 生成完整股市早報，自動存入 Notion 並 Email 發送。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 2. 架構說明 ─── -->
+  <div class="section" id="arch">
+    <div class="section-title"><i class="bi bi-diagram-3"></i>架構說明</div>
+    <p class="section-subtitle">系統由哪些檔案組成？各自負責什麼？</p>
+
+    <div class="row g-2 mb-4 align-items-center">
+      <div class="col-md-2">
+        <div class="arch-box">
+          <div class="label">設定層</div>
+          <div class="name" style="color:var(--orange)">STOCK-CONFIG.md</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">追蹤股票、分析模式、警示門檻</div>
+        </div>
+      </div>
+      <div class="col-md-1 arch-arrow text-center">→</div>
+      <div class="col-md-2">
+        <div class="arch-box">
+          <div class="label">抓取層</div>
+          <div class="name" style="color:var(--blue)">fetch_data.js</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">TWSE API → 本地 JSON</div>
+        </div>
+      </div>
+      <div class="col-md-1 arch-arrow text-center">→</div>
+      <div class="col-md-2">
+        <div class="arch-box">
+          <div class="label">快取層</div>
+          <div class="name" style="color:var(--green)">stock-data.json<br>history/*.json</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">本地資料，不需網路</div>
+        </div>
+      </div>
+      <div class="col-md-1 arch-arrow text-center">→</div>
+      <div class="col-md-3">
+        <div class="arch-box">
+          <div class="label">展示層</div>
+          <div class="name" style="color:var(--purple)">server.js + 儀表板</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">Web UI / Claude AI 分析</div>
+        </div>
+      </div>
+    </div>
+
+    <table class="doc-table">
+      <thead>
+        <tr>
+          <th>檔案</th>
+          <th>功能</th>
+          <th>何時修改</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge-file">STOCK-CONFIG.md</span></td>
+          <td>設定追蹤的股票、啟用哪些分析模式、警示門檻</td>
+          <td>新增/移除股票時</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">WORKFLOW.md</span></td>
+          <td>Claude AI 的執行說明書，告訴 AI 怎麼分析</td>
+          <td>想改變 AI 分析邏輯時</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">fetch_data.js</span></td>
+          <td>從 TWSE 抓取資料、計算技術指標、存檔</td>
+          <td>想加新的指標或資料來源時</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">server.js</span></td>
+          <td>啟動本地 Web 伺服器，提供 API 給儀表板</td>
+          <td>通常不需動</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">stock-data.json</span></td>
+          <td>最新一次抓取的股票資料（自動生成）</td>
+          <td>不要手動編輯</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">history/{代號}.json</span></td>
+          <td>K 線歷史快取（自動生成）</td>
+          <td>不要手動編輯</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">run.bat</span></td>
+          <td>執行資料抓取（雙擊執行）</td>
+          <td>不需修改</td>
+        </tr>
+        <tr>
+          <td><span class="badge-file">start.bat</span></td>
+          <td>啟動 Web 儀表板伺服器（雙擊執行）</td>
+          <td>不需修改</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ─── 3. 快速開始 ─── -->
+  <div class="section" id="quickstart">
+    <div class="section-title"><i class="bi bi-lightning"></i>快速開始</div>
+    <p class="section-subtitle">第一次使用，照這裡的步驟走</p>
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h6>確認 Node.js 已安裝</h6>
+        <p>打開命令提示字元，輸入以下指令確認版本</p>
+        <div class="code-block">node --version<br><span class="comment"># 應該顯示 v18.x.x 或更高</span></div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h6>抓取今日資料</h6>
+        <p>在 <code>D:\claude\stock-automation\</code> 目錄下，雙擊 <strong>run.bat</strong>，或在終端機執行：</p>
+        <div class="code-block">node fetch_data.js<br><span class="comment"># 約需 30～60 秒（需抓取 7 個月 K 線）</span></div>
+        <div class="alert-info"><i class="bi bi-info-circle me-2"></i>抓取完成後會生成 <code>stock-data.json</code> 和 <code>history/3583.TW.json</code></div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h6>啟動儀表板</h6>
+        <p>雙擊 <strong>start.bat</strong>，或在終端機執行：</p>
+        <div class="code-block">node server.js<br><span class="comment"># 啟動後到瀏覽器開啟 http://localhost:3000</span></div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h6>讓 Claude 生成分析報告（選用）</h6>
+        <p>在 Claude Code 中貼上以下提示語，Claude 會讀取本地快取資料並生成報告：</p>
+        <div class="code-block" style="position:relative">
+          <button class="copy-btn" onclick="copyPrompt(this)">複製</button>
+請讀取以下兩個檔案：<br>
+D:\claude\stock-automation/STOCK-CONFIG.md<br>
+D:\claude\stock-automation/WORKFLOW.md<br>
+依照 WORKFLOW.md 流程執行今日股市分析，<br>
+結果存入 Notion，頁面標題為「今天日期 股市早報」
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-green mt-2">
+      <i class="bi bi-check-circle me-2"></i>
+      完成！每天早上只需要執行步驟 2（抓資料），儀表板保持開啟即可。
+    </div>
+  </div>
+
+  <!-- ─── 4. 設定檔說明 ─── -->
+  <div class="section" id="config">
+    <div class="section-title"><i class="bi bi-gear"></i>STOCK-CONFIG.md 設定說明</div>
+    <p class="section-subtitle">這是你唯一需要維護的設定檔</p>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-list-check me-2"></i>分析模式開關</h6>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px"><code>[x]</code> = 啟用，<code>[ ]</code> = 關閉</p>
+      <table class="doc-table">
+        <thead><tr><th>模式</th><th>說明</th><th>是否需要額外時間</th></tr></thead>
+        <tbody>
+          <tr><td>新聞情緒面</td><td>Claude 搜尋今日相關新聞，判斷利多/利空</td><td>是（需網路搜尋）</td></tr>
+          <tr><td><strong>技術面 ✅</strong></td><td>自動計算 MA/RSI/KD/MACD/布林，從本地讀取</td><td>否（本地計算）</td></tr>
+          <tr><td>基本面</td><td>本益比、殖利率、EPS 等財務數據</td><td>否（TWSE 已抓取）</td></tr>
+          <tr><td>企業簡介</td><td>主要業務描述（Claude 知識庫）</td><td>否</td></tr>
+          <tr><td>籌碼面</td><td>法人買賣超（需 Claude 網路搜尋）</td><td>是</td></tr>
+          <tr><td>營收</td><td>近季是否創高（需 Claude 網路搜尋）</td><td>是</td></tr>
+          <tr><td>支撐壓力位</td><td>從技術面自動計算</td><td>否</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-exclamation-triangle me-2"></i>警示設定說明</h6>
+      <table class="doc-table">
+        <thead><tr><th>條件</th><th>預設值</th><th>觸發效果</th></tr></thead>
+        <tbody>
+          <tr><td>單日跌幅超過</td><td>3%</td><td>卡片顯示 🔴 跌幅警示</td></tr>
+          <tr><td>單日漲幅超過</td><td>5%</td><td>卡片顯示 🟡 漲幅警示</td></tr>
+          <tr><td>財報/法說消息</td><td>—</td><td>Claude 報告標注 📌</td></tr>
+          <tr><td>RSI ≥ 80</td><td>自動</td><td>卡片顯示 RSI超買 badge</td></tr>
+          <tr><td>RSI ≤ 20</td><td>自動</td><td>卡片顯示 RSI超賣 badge</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ─── 5. 新增股票 ─── -->
+  <div class="section" id="add-stock">
+    <div class="section-title"><i class="bi bi-plus-circle"></i>新增股票</div>
+    <p class="section-subtitle">如何追蹤更多股票</p>
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h6>打開 STOCK-CONFIG.md</h6>
+        <p>找到「追蹤股票清單」區塊，依照格式新增一行</p>
+        <div class="code-block">
+| 代號 | 名稱 | 類型 | 備註 |<br>
+|------|------|------|------|<br>
+| <span class="key">3583.TW</span> | <span class="val">辛耘</span> | 台股 | 半導體設備 |<br>
+| <span class="key">2330.TW</span> | <span class="val">台積電</span> | 台股 | 新增的股票 |<br>
+| <span class="key">AAPL</span>    | <span class="val">蘋果</span>  | 美股 | <span class="comment">（美股暫不支援，開發中）</span> |
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h6>台股代號格式</h6>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <div class="info-card">
+              <div class="fw-bold mb-1" style="color:var(--green)">上市（TWSE）</div>
+              <div style="font-size:13px;color:var(--muted)">代號後加 <code>.TW</code></div>
+              <div class="code-block mt-2">2330.TW   <span class="comment"># 台積電</span><br>2317.TW   <span class="comment"># 鴻海</span><br>3583.TW   <span class="comment"># 辛耘</span></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-card">
+              <div class="fw-bold mb-1" style="color:var(--yellow)">上櫃（OTC）</div>
+              <div style="font-size:13px;color:var(--muted)">代號後加 <code>.TWO</code></div>
+              <div class="code-block mt-2">6510.TWO  <span class="comment"># GreenPro</span><br>3008.TWO  <span class="comment"># 大立光</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h6>重新抓取資料</h6>
+        <p>儲存設定檔後，重新執行 <code>run.bat</code>，系統會自動抓取所有股票資料。</p>
+        <div class="alert-warn"><i class="bi bi-clock me-2"></i>每增加一支台股，大約增加 30 秒抓取時間（需下載 7 個月 K 線）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 6. 每日流程 ─── -->
+  <div class="section" id="daily">
+    <div class="section-title"><i class="bi bi-calendar-check"></i>每日操作流程</div>
+    <p class="section-subtitle">建議的每日使用習慣</p>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-sunrise me-2"></i>建議早上開盤前（08:00 — 09:00）</h6>
+      <div class="step mt-3">
+        <div class="step-num" style="background:var(--orange);font-size:12px">08:00</div>
+        <div class="step-body">
+          <h6>執行 run.bat</h6>
+          <p>抓取昨日收盤資料（TWSE 在收盤後更新）。技術指標會自動重新計算。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:var(--blue);font-size:12px">08:30</div>
+        <div class="step-body">
+          <h6>打開儀表板查看</h6>
+          <p>雙擊 start.bat → 開啟 <code>http://localhost:3000</code>，查看各股技術面狀態。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:var(--purple);font-size:12px">選用</div>
+        <div class="step-body">
+          <h6>讓 Claude 生成早報</h6>
+          <p>在 Claude Code 中執行股市分析提示語，報告會自動存入 Notion 並寄信。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-info">
+      <i class="bi bi-lightbulb me-2"></i>
+      <strong>效率技巧：</strong>可以設定 Windows 工作排程器，讓 <code>run.bat</code> 在每天 07:30 自動執行，早上開啟儀表板就能直接看到最新資料。
+      <a href="#schedule" style="color:var(--blue)">→ 設定排程教學</a>
+    </div>
+  </div>
+
+  <!-- ─── 7. 儀表板操作 ─── -->
+  <div class="section" id="dashboard">
+    <div class="section-title"><i class="bi bi-display"></i>儀表板操作說明</div>
+    <p class="section-subtitle">如何使用篩選功能找到值得關注的股票</p>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-funnel me-2"></i>篩選面板功能說明</h6>
+      <table class="doc-table">
+        <thead><tr><th>篩選項目</th><th>選項</th><th>適用情境</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>均線排列</td>
+            <td>多頭排列 ↑ / 空頭排列 ↓ / 均線糾結</td>
+            <td>選「多頭排列」找趨勢向上的股票</td>
+          </tr>
+          <tr>
+            <td>RSI 狀態</td>
+            <td>超買 / 偏強 / 中性 / 偏弱 / 超賣</td>
+            <td>選「超賣」找可能反彈的標的</td>
+          </tr>
+          <tr>
+            <td>MACD</td>
+            <td>多頭 / 空頭 / 即將翻多 / 即將翻空</td>
+            <td>選「即將翻多」找趨勢轉換點</td>
+          </tr>
+          <tr>
+            <td>本益比 ≤</td>
+            <td>輸入數字（例：20）</td>
+            <td>找相對低估的股票</td>
+          </tr>
+          <tr>
+            <td>殖利率 ≥</td>
+            <td>輸入數字（例：5）</td>
+            <td>找高息股</td>
+          </tr>
+          <tr>
+            <td>漲跌幅</td>
+            <td>大漲(≥+5%) / 上漲 / 下跌 / 大跌(≤-3%)</td>
+            <td>找今日異動股</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-card">
+      <h6><i class="bi bi-card-heading me-2"></i>股票卡片上的資訊說明</h6>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div style="font-size:13px">
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">價格（大字）</span><span>今日收盤價</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">漲跌幅（%）</span><span>綠色=上漲，紅色=下跌</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">本益比</span><span>越低越便宜（相對）</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">殖利率</span><span>配息除以股價</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div style="font-size:13px">
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">均線排列</span><span>多頭↑ / 空頭↓ / 糾結↔</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">RSI 進度條</span><span>紅=超買，綠=超賣，藍=中性</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--border) !important">
+              <span style="color:var(--muted)">KD 值</span><span>K / D，越高越強</span>
+            </div>
+            <div class="d-flex justify-content-between py-2">
+              <span style="color:var(--muted)">MACD 狀態</span><span>多頭↑ / 空頭↓ / 翻多↗ / 翻空↘</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 8. K線圖 ─── -->
+  <div class="section" id="chart">
+    <div class="section-title"><i class="bi bi-bar-chart-line"></i>K 線圖使用說明</div>
+    <p class="section-subtitle">點擊任一股票卡片即可進入個股頁面</p>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-mouse me-2"></i>K 線圖操作</h6>
+      <table class="doc-table">
+        <thead><tr><th>操作</th><th>效果</th></tr></thead>
+        <tbody>
+          <tr><td>滑鼠滾輪</td><td>縮放時間軸（放大/縮小）</td></tr>
+          <tr><td>左鍵拖曳</td><td>平移時間軸（左右移動）</td></tr>
+          <tr><td>懸停在 K 棒上</td><td>顯示該日 OHLCV 詳細數據</td></tr>
+          <tr><td>點擊天數按鈕</td><td>切換 30 / 60 / 120 天顯示範圍</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-layers me-2"></i>K 線圖上的線條說明</h6>
+      <div class="row g-2">
+        <div class="col-6 col-md-3">
+          <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:10px;text-align:center;font-size:12px">
+            <div style="color:#58a6ff;font-weight:700;font-size:15px">─── MA5</div>
+            <div style="color:var(--muted)">5日均線</div>
+            <div style="color:var(--muted)">短線參考</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:10px;text-align:center;font-size:12px">
+            <div style="color:#ffa657;font-weight:700;font-size:15px">─── MA20</div>
+            <div style="color:var(--muted)">20日均線</div>
+            <div style="color:var(--muted)">月線</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:10px;text-align:center;font-size:12px">
+            <div style="color:#bc8cff;font-weight:700;font-size:15px">─── MA60</div>
+            <div style="color:var(--muted)">60日均線</div>
+            <div style="color:var(--muted)">季線</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:10px;text-align:center;font-size:12px">
+            <div style="color:#d29922;font-weight:700;font-size:15px">- - - 布林</div>
+            <div style="color:var(--muted)">布林通道</div>
+            <div style="color:var(--muted)">上/中/下軌</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h6><i class="bi bi-info-circle me-2"></i>副圖指標說明</h6>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <div style="font-size:13px;padding:8px;background:rgba(255,255,255,.03);border-radius:6px">
+            <div class="fw-bold mb-1">RSI 副圖</div>
+            <div style="color:var(--muted)">紅線 = 80（超買警戒）<br>藍線 = 50（中性）<br>綠線 = 20（超賣機會）</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div style="font-size:13px;padding:8px;background:rgba(255,255,255,.03);border-radius:6px">
+            <div class="fw-bold mb-1">KD 副圖</div>
+            <div style="color:var(--muted)">藍線 = K 值<br>橙線 = D 值<br>K 穿越 D 向上 = 黃金交叉</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div style="font-size:13px;padding:8px;background:rgba(255,255,255,.03);border-radius:6px">
+            <div class="fw-bold mb-1">MACD 副圖</div>
+            <div style="color:var(--muted)">藍線 = MACD<br>橙線 = Signal<br>柱狀 = Histogram（紅/綠）</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 9. Claude 分析 ─── -->
+  <div class="section" id="report">
+    <div class="section-title"><i class="bi bi-robot"></i>Claude AI 分析報告</div>
+    <p class="section-subtitle">讓 AI 幫你生成完整的股市早報</p>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-play-circle me-2"></i>觸發分析的提示語</h6>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:12px">在 Claude Code 中輸入以下提示語：</p>
+      <div class="code-block" style="position:relative">
+        <button class="copy-btn" onclick="copyPrompt(this)">複製</button>
+請讀取以下兩個檔案：<br>
+D:\claude\stock-automation/STOCK-CONFIG.md<br>
+D:\claude\stock-automation/WORKFLOW.md<br>
+依照 WORKFLOW.md 流程執行今日股市分析，<br>
+結果存入 Notion，頁面標題為「今天日期 股市早報」
+      </div>
+    </div>
+
+    <div class="info-card mb-3">
+      <h6><i class="bi bi-file-earmark-text me-2"></i>Claude 會做什麼</h6>
+      <div class="step mt-2">
+        <div class="step-num" style="background:#30363d;color:var(--muted);font-size:12px">1</div>
+        <div class="step-body">
+          <h6 style="font-size:13px">讀取 stock-data.json</h6>
+          <p>直接使用本地已計算好的技術指標，無需網路搜尋（秒速）</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:#30363d;color:var(--muted);font-size:12px">2</div>
+        <div class="step-body">
+          <h6 style="font-size:13px">搜尋今日新聞</h6>
+          <p>針對每支股票搜尋最新消息、財報/法說會、籌碼變化（需要網路）</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:#30363d;color:var(--muted);font-size:12px">3</div>
+        <div class="step-body">
+          <h6 style="font-size:13px">生成分析報告</h6>
+          <p>整合技術面 + 基本面 + 新聞，產出結構化早報</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:#30363d;color:var(--muted);font-size:12px">4</div>
+        <div class="step-body">
+          <h6 style="font-size:13px">存入 Notion + 發送 Email</h6>
+          <p>報告自動存入 Notion，並寄送至設定的信箱</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h6><i class="bi bi-layout-text-window me-2"></i>早報格式範例</h6>
+      <div class="code-block" style="color:var(--text);line-height:1.8">
+📅 2026/03/24 股市早報<br><br>
+━━━━━━━━━━━━━━━━━━━━━━━━<br>
+📌 <span class="key">辛耘（3583.TW）</span><br>
+🏢 企業：半導體濕式清洗設備製造商<br>
+📰 新聞：Q1 訂單能見度佳，客戶擴產需求強勁<br>
+📊 方向：<span class="val">利多</span><br>
+💰 基本面：EPS 暫無 / 本益比 32.5x / 殖利率 1.2%<br>
+🔖 籌碼：外資連續 3 日買超，自營商偏多<br>
+📈 營收：近一季創近年新高<br>
+📐 支撐／壓力：支撐 420，壓力 465（52W 高）<br>
+⚠️ RSI 80.49 已進入超買區間，留意回檔風險<br><br>
+━━━━━━━━━━━━━━━━━━━━━━━━<br>
+🌐 今日市場：台股以半導體、AI 族群強勢領漲<br>
+👀 最值得關注：辛耘，均線多頭排列，題材持續發酵
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 10. 技術指標速查 ─── -->
+  <div class="section" id="indicators">
+    <div class="section-title"><i class="bi bi-activity"></i>技術指標速查表</div>
+    <p class="section-subtitle">不懂指標的人看這裡，快速理解數字代表什麼</p>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="indicator-card h-100">
+          <h6>📊 均線排列（MA）</h6>
+          <div class="ind-row"><span class="ind-label">多頭排列 ↑</span><span style="color:var(--green)">MA5 > MA20 > MA60，趨勢向上</span></div>
+          <div class="ind-row"><span class="ind-label">空頭排列 ↓</span><span style="color:var(--red)">MA5 &lt; MA20 &lt; MA60，趨勢向下</span></div>
+          <div class="ind-row"><span class="ind-label">均線糾結 ↔</span><span style="color:var(--yellow)">均線交叉纏繞，方向不明</span></div>
+          <div class="mt-2 p-2" style="background:rgba(255,255,255,.03);border-radius:6px;font-size:12px;color:var(--muted)">
+            💡 多頭排列 + RSI 中性 = 相對安全的強勢股
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="indicator-card h-100">
+          <h6>📈 RSI（相對強弱指標，14日）</h6>
+          <div class="ind-row"><span class="ind-label">≥ 80　超買 🔴</span><span style="color:var(--red)">漲幅過大，留意回調風險</span></div>
+          <div class="ind-row"><span class="ind-label">70–80  偏強 🟡</span><span style="color:var(--yellow)">強勢，但接近超買</span></div>
+          <div class="ind-row"><span class="ind-label">30–70  中性</span><span style="color:var(--blue)">正常區間</span></div>
+          <div class="ind-row"><span class="ind-label">20–30  偏弱 🟡</span><span style="color:var(--yellow)">弱勢，接近超賣</span></div>
+          <div class="ind-row"><span class="ind-label">≤ 20　超賣 🟢</span><span style="color:var(--green)">跌幅過大，留意反彈機會</span></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="indicator-card h-100">
+          <h6>🎯 KD 指標（9,3,3）</h6>
+          <div class="ind-row"><span class="ind-label">K > D，低檔（&lt;20）</span><span style="color:var(--green)">黃金交叉，強力買訊</span></div>
+          <div class="ind-row"><span class="ind-label">K < D，高檔（>80）</span><span style="color:var(--red)">死亡交叉，賣出警示</span></div>
+          <div class="ind-row"><span class="ind-label">K > D（一般）</span><span style="color:var(--blue)">多方略佔優勢</span></div>
+          <div class="ind-row"><span class="ind-label">K < D（一般）</span><span style="color:var(--muted)">空方略佔優勢</span></div>
+          <div class="mt-2 p-2" style="background:rgba(255,255,255,.03);border-radius:6px;font-size:12px;color:var(--muted)">
+            💡 KD 低檔黃金交叉 + RSI < 30 = 超賣反彈訊號
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="indicator-card h-100">
+          <h6>📉 MACD（12, 26, 9）</h6>
+          <div class="ind-row"><span class="ind-label">MACD > Signal，柱正</span><span style="color:var(--green)">多頭格局，趨勢向上</span></div>
+          <div class="ind-row"><span class="ind-label">MACD < Signal，柱負</span><span style="color:var(--red)">空頭格局，趨勢向下</span></div>
+          <div class="ind-row"><span class="ind-label">即將翻多 ↗</span><span style="color:var(--yellow)">MACD 剛穿越 Signal 向上</span></div>
+          <div class="ind-row"><span class="ind-label">即將翻空 ↘</span><span style="color:var(--yellow)">MACD 剛穿越 Signal 向下</span></div>
+          <div class="mt-2 p-2" style="background:rgba(255,255,255,.03);border-radius:6px;font-size:12px;color:var(--muted)">
+            💡 即將翻多 + 均線多頭 = 趨勢可能加速
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="indicator-card">
+          <h6>📐 布林通道（20日, 2倍標準差）</h6>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <div class="ind-row"><span class="ind-label">收盤 > 上軌</span><span style="color:var(--red)">突破上軌：極強或超買</span></div>
+              <div class="ind-row"><span class="ind-label">收盤接近上軌</span><span style="color:var(--yellow)">高檔壓力區</span></div>
+            </div>
+            <div class="col-md-4">
+              <div class="ind-row"><span class="ind-label">收盤在中軌附近</span><span style="color:var(--blue)">盤整，方向不明</span></div>
+              <div class="ind-row"><span class="ind-label">通道收窄</span><span style="color:var(--yellow)">即將大幅波動</span></div>
+            </div>
+            <div class="col-md-4">
+              <div class="ind-row"><span class="ind-label">收盤 < 下軌</span><span style="color:var(--green)">跌破下軌：極弱或超賣</span></div>
+              <div class="ind-row"><span class="ind-label">BB 位置 %</span><span style="color:var(--muted)">0%=下軌, 100%=上軌</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 11. 自動排程 ─── -->
+  <div class="section" id="schedule">
+    <div class="section-title"><i class="bi bi-clock"></i>設定自動排程</div>
+    <p class="section-subtitle">讓 run.bat 每天早上自動執行</p>
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h6>開啟 Windows 工作排程器</h6>
+        <p>按 <kbd>Win + R</kbd> → 輸入 <code>taskschd.msc</code> → 確認</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h6>建立基本工作</h6>
+        <p>點擊右側「建立基本工作」→ 名稱輸入「股市資料抓取」</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h6>設定觸發條件</h6>
+        <p>選「每天」→ 設定時間為 <strong>07:30:00</strong></p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h6>設定動作</h6>
+        <p>選「啟動程式」→ 程式輸入：</p>
+        <div class="code-block">D:\claude\stock-automation\run.bat</div>
+      </div>
+    </div>
+
+    <div class="alert-warn">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      <strong>注意：</strong>TWSE 資料在每個交易日收盤後約 30 分鐘更新。若需要昨日收盤資料，建議設定在隔天早上 07:30 執行。週六日不更新（休市）。
+    </div>
+  </div>
+
+  <!-- ─── 12. 常見問題 ─── -->
+  <div class="section" id="faq">
+    <div class="section-title"><i class="bi bi-question-circle"></i>常見問題</div>
+    <p class="section-subtitle">遇到問題先查這裡</p>
+
+    <div class="accordion" id="faqAccordion">
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>K 線圖顯示「Too Many Requests」</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            原因：舊版 server 仍在執行中，使用的是 Yahoo Finance（有速率限制）。<br><br>
+            解法：<br>
+            1. 先執行 <code>run.bat</code> 生成 K 線快取（<code>history/3583.TW.json</code>）<br>
+            2. 用 PowerShell 強制終止所有 Node：<code>Stop-Process -Name node -Force</code><br>
+            3. 重新雙擊 <code>start.bat</code> 啟動
+          </p>
+        </div>
+      </div>
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>技術指標全部顯示「—」</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            原因：STOCK-CONFIG.md 中技術面沒有啟用，或 <code>run.bat</code> 尚未執行。<br><br>
+            解法：<br>
+            1. 確認 STOCK-CONFIG.md 中有 <code>- [x] 技術面</code>（x 是小寫）<br>
+            2. 重新執行 <code>run.bat</code>
+          </p>
+        </div>
+      </div>
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>股票顯示「抓取失敗」</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            可能原因：<br>
+            • 代號格式錯誤（台股上市需要 .TW，上櫃需要 .TWO）<br>
+            • TWSE 今日無資料（假日或休市）<br>
+            • 網路連線問題<br><br>
+            解法：確認代號格式，等開市後再重試，或確認網路正常。
+          </p>
+        </div>
+      </div>
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>如何加入美股追蹤？</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            目前系統以台股（TWSE API）為主，美股支援尚在開發中。<br><br>
+            暫時解法：在 STOCK-CONFIG.md 加入美股代號（如 AAPL），Claude 分析時會透過搜尋取得資料，但不會有本地技術指標計算。
+          </p>
+        </div>
+      </div>
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>資料多久更新一次？</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            <strong>收盤資料</strong>：TWSE 在每個交易日 15:00 收盤後約 30 分鐘更新<br>
+            <strong>本系統</strong>：手動執行 run.bat 或設定每日排程，系統本身不會自動刷新<br>
+            <strong>建議</strong>：每天早上開盤前（07:30-09:00）執行一次 run.bat
+          </p>
+        </div>
+      </div>
+
+      <div class="info-card mb-2" style="cursor:pointer" onclick="toggleFaq(this)">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-question me-2" style="color:var(--yellow)"></i>如何修改 Email 收件人？</h6>
+          <i class="bi bi-chevron-down" style="color:var(--muted)"></i>
+        </div>
+        <div class="faq-body mt-3" style="display:none">
+          <p style="color:var(--muted);font-size:13px;margin:0">
+            開啟 <code>WORKFLOW.md</code>，找到「第四步：輸出」區塊，修改 Email 步驟中的收件人地址即可。
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="border-top: 1px solid var(--border); margin-top: 40px; padding-top: 24px; padding-bottom: 40px; color: var(--muted); font-size: 13px;">
+    <div class="d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-graph-up-arrow me-2 text-primary"></i>股市自動化系統教學 v1.0</span>
+      <a href="/" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>回儀表板</a>
+    </div>
+  </div>
+
+</div><!-- end main-content -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Sidebar active link on scroll
+const sections = document.querySelectorAll('.section');
+const navLinks = document.querySelectorAll('.nav-link-item');
+
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(s => {
+    if (window.scrollY >= s.offsetTop - 80) current = s.id;
+  });
+  navLinks.forEach(link => {
+    link.classList.toggle('active', link.getAttribute('href') === '#' + current);
+  });
+});
+
+// FAQ toggle
+function toggleFaq(card) {
+  const body  = card.querySelector('.faq-body');
+  const icon  = card.querySelector('.bi-chevron-down, .bi-chevron-up');
+  const isOpen = body.style.display !== 'none';
+  body.style.display = isOpen ? 'none' : 'block';
+  icon.className = isOpen ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+  icon.style.color = isOpen ? 'var(--muted)' : 'var(--blue)';
+}
+
+// Copy prompt
+function copyPrompt(btn) {
+  const block = btn.closest('.code-block');
+  const text = block.innerText.replace('複製', '').trim();
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '已複製!';
+    setTimeout(() => btn.textContent = '複製', 2000);
+  });
+}
+</script>
+</body>
+</html>

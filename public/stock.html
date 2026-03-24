@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>個股詳情</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --green: #3fb950; --red: #f85149; --yellow: #d29922; --blue: #58a6ff; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; }
+  .navbar { background: var(--card) !important; border-bottom: 1px solid var(--border); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+  .up { color: var(--green); } .down { color: var(--red); } .neutral { color: var(--muted); }
+  #klineChart, #rsiChart, #macdChart, #kdChart { width: 100%; border-radius: 8px; background: #0d1117; }
+  .indicator-section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .days-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 12px; font-size: 13px; cursor: pointer; transition: all .15s; }
+  .days-btn.active, .days-btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .stat-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .label { color: var(--muted); font-size: 13px; }
+  .stat-row .value { font-weight: 600; font-size: 14px; }
+  .badge-pill { padding: 3px 10px; border-radius: 20px; font-size: 12px; }
+  .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(13,17,23,.8); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+  .spinner-border { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading">
+  <div class="text-center">
+    <div class="spinner-border text-primary mb-3"></div>
+    <div class="text-muted">載入 K 線資料...</div>
+  </div>
+</div>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark px-4 py-2 mb-4">
+  <a href="/" class="btn btn-sm btn-outline-secondary me-3"><i class="bi bi-arrow-left"></i></a>
+  <span class="navbar-brand fw-bold mb-0" id="navTitle">個股詳情</span>
+  <div class="ms-auto d-flex gap-2">
+    <button class="days-btn active" onclick="loadChart(30, this)">1M</button>
+    <button class="days-btn" onclick="loadChart(60, this)">2M</button>
+    <button class="days-btn" onclick="loadChart(120, this)">4M</button>
+    <button class="days-btn" onclick="loadChart(180, this)">6M</button>
+  </div>
+</nav>
+
+<div class="container-fluid px-4">
+  <div class="row g-3">
+
+    <!-- 左：圖表 -->
+    <div class="col-12 col-xl-8">
+      <!-- K 線 -->
+      <div class="indicator-section mb-3">
+        <div class="d-flex justify-content-between mb-2">
+          <span class="fw-semibold">K 線圖（含布林通道）</span>
+          <div id="priceInfo" class="small text-muted"></div>
+        </div>
+        <div id="klineChart" style="height:320px"></div>
+      </div>
+
+      <!-- RSI -->
+      <div class="indicator-section mb-3">
+        <span class="fw-semibold">RSI (14)</span>
+        <div id="rsiChart" style="height:100px"></div>
+      </div>
+
+      <!-- MACD -->
+      <div class="indicator-section mb-3">
+        <span class="fw-semibold">MACD (12, 26, 9)</span>
+        <div id="macdChart" style="height:100px"></div>
+      </div>
+
+      <!-- KD -->
+      <div class="indicator-section">
+        <span class="fw-semibold">KD (9, 3, 3)</span>
+        <div id="kdChart" style="height:100px"></div>
+      </div>
+    </div>
+
+    <!-- 右：資訊面板 -->
+    <div class="col-12 col-xl-4">
+      <!-- 價格卡 -->
+      <div class="card p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fs-4 fw-bold" id="infoPrice">—</div>
+            <div class="small" id="infoChange">—</div>
+          </div>
+          <div id="infoAlerts"></div>
+        </div>
+      </div>
+
+      <!-- 技術指標 -->
+      <div class="card p-3 mb-3">
+        <div class="fw-semibold mb-2"><i class="bi bi-activity me-1"></i>技術指標（最新值）</div>
+        <div id="techStats"></div>
+      </div>
+
+      <!-- 均線 -->
+      <div class="card p-3 mb-3">
+        <div class="fw-semibold mb-2"><i class="bi bi-bar-chart-line me-1"></i>移動平均線</div>
+        <div id="maStats"></div>
+      </div>
+
+      <!-- 基本面 -->
+      <div class="card p-3">
+        <div class="fw-semibold mb-2"><i class="bi bi-clipboard-data me-1"></i>基本面</div>
+        <div id="fundStats"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const SYMBOL = params.get('symbol');
+const NAME   = params.get('name') || SYMBOL;
+
+document.title = NAME + ' - 個股詳情';
+document.getElementById('navTitle').textContent = `${NAME}（${SYMBOL}）`;
+
+let stockInfo = null;
+let charts = {};
+
+// ── 計算指標（從歷史 K 線） ───────────────────────────
+function calcEMA(arr, p) {
+  const k = 2/(p+1); let e = arr.slice(0,p).reduce((a,b)=>a+b,0)/p;
+  for (let i=p;i<arr.length;i++) e = arr[i]*k+e*(1-k);
+  return e;
+}
+function buildRSI(closes, period=14) {
+  const out = [];
+  for (let i=period; i<closes.length; i++) {
+    const ch = closes.slice(i-period, i+1).slice(1).map((c,j)=>c-closes[i-period+j]);
+    const g = ch.filter(x=>x>0).reduce((a,b)=>a+b,0)/period;
+    const l = Math.abs(ch.filter(x=>x<0).reduce((a,b)=>a+b,0))/period;
+    out.push(l===0 ? 100 : +(100-100/(1+g/l)).toFixed(2));
+  }
+  return out;
+}
+function buildMACD(closes) {
+  const k12=2/13,k26=2/27,k9=2/10;
+  let e12=closes.slice(0,12).reduce((a,b)=>a+b,0)/12;
+  let e26=closes.slice(0,26).reduce((a,b)=>a+b,0)/26;
+  const ml=[]; for(let i=26;i<closes.length;i++){e12=closes[i]*k12+e12*(1-k12);e26=closes[i]*k26+e26*(1-k26);ml.push(+(e12-e26).toFixed(4));}
+  let sig=ml.slice(0,9).reduce((a,b)=>a+b,0)/9;
+  const out=[]; for(let i=9;i<ml.length;i++){sig=ml[i]*k9+sig*(1-k9);out.push({macd:ml[i],signal:+sig.toFixed(4),hist:+(ml[i]-sig).toFixed(4)});}
+  return out;
+}
+function buildKD(hs, ls, cs, n=9, m1=3, m2=3) {
+  const rawK=[];
+  for(let i=n-1;i<cs.length;i++){const h=Math.max(...hs.slice(i-n+1,i+1)),l=Math.min(...ls.slice(i-n+1,i+1));rawK.push(h===l?50:(cs[i]-l)/(h-l)*100);}
+  const sK=[];for(let i=m1-1;i<rawK.length;i++)sK.push(rawK.slice(i-m1+1,i+1).reduce((a,b)=>a+b,0)/m1);
+  const sD=[];for(let i=m2-1;i<sK.length;i++)sD.push(sK.slice(i-m2+1,i+1).reduce((a,b)=>a+b,0)/m2);
+  const out=[];const off=sK.length-sD.length;
+  for(let i=0;i<sD.length;i++)out.push({K:+sK[i+off].toFixed(2),D:+sD[i].toFixed(2)});
+  return out;
+}
+function buildBB(cs, period=20, mult=2) {
+  const out=[];
+  for(let i=period-1;i<cs.length;i++){
+    const sl=cs.slice(i-period+1,i+1);
+    const mid=sl.reduce((a,b)=>a+b,0)/period;
+    const std=Math.sqrt(sl.reduce((a,b)=>a+(b-mid)**2,0)/period);
+    out.push({upper:+(mid+mult*std).toFixed(2),middle:+mid.toFixed(2),lower:+(mid-mult*std).toFixed(2)});
+  }
+  return out;
+}
+
+// ── 建立圖表 ─────────────────────────────────────────
+function makeChart(id, height) {
+  const el = document.getElementById(id);
+  el.innerHTML = '';
+  return LightweightCharts.createChart(el, {
+    width: el.clientWidth, height,
+    layout: { background:{color:'#0d1117'}, textColor:'#8b949e' },
+    grid:   { vertLines:{color:'#21262d'}, horzLines:{color:'#21262d'} },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    rightPriceScale: { borderColor:'#30363d' },
+    timeScale: { borderColor:'#30363d', timeVisible:true },
+  });
+}
+
+async function loadChart(days, btn) {
+  document.querySelectorAll('.days-btn').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('loading').style.display = 'flex';
+
+  try {
+    const res = await fetch(`/api/history/${encodeURIComponent(SYMBOL)}?days=${days}`);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    const candles = json.data;
+    if (!candles.length) throw new Error('無歷史資料');
+
+    const closes = candles.map(d=>d.close);
+    const highs   = candles.map(d=>d.high);
+    const lows    = candles.map(d=>d.low);
+
+    // ── K 線 + 布林 ──────────────────────────────────
+    const kChart = makeChart('klineChart', 320);
+    const candleSeries = kChart.addCandlestickSeries({
+      upColor:'#3fb950', downColor:'#f85149',
+      borderUpColor:'#3fb950', borderDownColor:'#f85149',
+      wickUpColor:'#3fb950', wickDownColor:'#f85149'
+    });
+    candleSeries.setData(candles);
+
+    // 布林通道
+    const bbData = buildBB(closes);
+    const bbOffset = candles.length - bbData.length;
+    const bbMid  = kChart.addLineSeries({color:'#58a6ff', lineWidth:1, lineStyle:2});
+    const bbUp   = kChart.addLineSeries({color:'rgba(248,81,73,.6)', lineWidth:1});
+    const bbLow  = kChart.addLineSeries({color:'rgba(63,185,80,.6)', lineWidth:1});
+    bbMid.setData(bbData.map((d,i)=>({time:candles[i+bbOffset].time, value:d.middle})));
+    bbUp.setData(bbData.map((d,i)=>({time:candles[i+bbOffset].time, value:d.upper})));
+    bbLow.setData(bbData.map((d,i)=>({time:candles[i+bbOffset].time, value:d.lower})));
+
+    // 成交量（bottom area）
+    const volSeries = kChart.addHistogramSeries({
+      color:'rgba(88,166,255,.3)', priceFormat:{type:'volume'},
+      priceScaleId:'vol', scaleMargins:{top:.85,bottom:0}
+    });
+    volSeries.setData(candles.map(d=>({time:d.time, value:d.volume,
+      color: d.close >= d.open ? 'rgba(63,185,80,.4)':'rgba(248,81,73,.4)'})));
+
+    // Crosshair 資訊
+    kChart.subscribeCrosshairMove(p=>{
+      if(!p.seriesData.size) return;
+      const d=p.seriesData.get(candleSeries);
+      if(d) document.getElementById('priceInfo').textContent =
+        `開 ${d.open}  高 ${d.high}  低 ${d.low}  收 ${d.close}`;
+    });
+
+    // ── RSI ──────────────────────────────────────────
+    const rsiData = buildRSI(closes);
+    const rsiOffset = candles.length - rsiData.length;
+    const rChart = makeChart('rsiChart', 100);
+    const rsiSeries = rChart.addLineSeries({color:'#a371f7', lineWidth:2});
+    rsiSeries.setData(rsiData.map((v,i)=>({time:candles[i+rsiOffset].time, value:v})));
+    // 超買超賣線
+    [70,30].forEach(level=>{
+      const ref=rChart.addLineSeries({color:level===70?'rgba(248,81,73,.4)':'rgba(63,185,80,.4)', lineWidth:1, lineStyle:LightweightCharts.LineStyle.Dashed});
+      ref.setData(candles.slice(rsiOffset).map(d=>({time:d.time,value:level})));
+    });
+
+    // ── MACD ─────────────────────────────────────────
+    const macdData = buildMACD(closes);
+    const mOffset = candles.length - macdData.length;
+    const mChart = makeChart('macdChart', 100);
+    const macdSeries = mChart.addLineSeries({color:'#58a6ff', lineWidth:2});
+    const sigSeries  = mChart.addLineSeries({color:'#f0883e', lineWidth:1});
+    const histSeries = mChart.addHistogramSeries({color:'#3fb950'});
+    macdSeries.setData(macdData.map((d,i)=>({time:candles[i+mOffset].time, value:d.macd})));
+    sigSeries.setData(macdData.map((d,i)=>({time:candles[i+mOffset].time, value:d.signal})));
+    histSeries.setData(macdData.map((d,i)=>({time:candles[i+mOffset].time, value:d.hist,
+      color:d.hist>=0?'rgba(63,185,80,.7)':'rgba(248,81,73,.7)'})));
+
+    // ── KD ───────────────────────────────────────────
+    const kdData = buildKD(highs, lows, closes);
+    const kdOffset = candles.length - kdData.length;
+    const kdChart = makeChart('kdChart', 100);
+    const kSeries = kdChart.addLineSeries({color:'#58a6ff', lineWidth:2});
+    const dSeries = kdChart.addLineSeries({color:'#f0883e', lineWidth:1});
+    kSeries.setData(kdData.map((d,i)=>({time:candles[i+kdOffset].time, value:d.K})));
+    dSeries.setData(kdData.map((d,i)=>({time:candles[i+kdOffset].time, value:d.D})));
+    [80,20].forEach(level=>{
+      const ref=kdChart.addLineSeries({color:level===80?'rgba(248,81,73,.3)':'rgba(63,185,80,.3)', lineWidth:1, lineStyle:LightweightCharts.LineStyle.Dashed});
+      ref.setData(candles.slice(kdOffset).map(d=>({time:d.time,value:level})));
+    });
+
+    // 同步時間軸
+    [rChart, mChart, kdChart].forEach(c=>{
+      kChart.timeScale().subscribeVisibleLogicalRangeChange(r=>{ if(r) c.timeScale().setVisibleLogicalRange(r); });
+      c.timeScale().subscribeVisibleLogicalRangeChange(r=>{ if(r) kChart.timeScale().setVisibleLogicalRange(r); });
+    });
+
+    kChart.timeScale().fitContent();
+
+  } catch(e) {
+    document.getElementById('klineChart').innerHTML = `<div class="text-danger p-3">${e.message}</div>`;
+  }
+
+  document.getElementById('loading').style.display = 'none';
+}
+
+// ── 右側資訊面板 ─────────────────────────────────────
+async function loadInfo() {
+  try {
+    const res = await fetch('/api/stocks');
+    const data = await res.json();
+    const s = data.stocks[SYMBOL];
+    if (!s) return;
+
+    const cp = s.changePercent ? (s.changePercent*100) : null;
+    const isUp = cp > 0;
+    document.getElementById('infoPrice').textContent = s.currentPrice ?? '—';
+    document.getElementById('infoPrice').className = 'fs-4 fw-bold ' + (isUp?'up':'down');
+    document.getElementById('infoChange').innerHTML =
+      `<span class="${isUp?'up':'down'}">${isUp?'+':''}${cp?.toFixed(2)??'—'}%</span>
+       <span class="text-muted ms-2">前收 ${s.previousClose??'—'}</span>`;
+
+    // 技術指標
+    const t = s.technical || {};
+    const techRows = [
+      ['RSI (14)', `${t.rsi14??'—'} <span class="text-muted">${t.rsiStatus??''}</span>`],
+      ['KD', `K: ${t.K??'—'} / D: ${t.D??'—'}`],
+      ['MACD', t.macdStatus ?? '—'],
+      ['布林上軌', t.bbUpper ?? '—'],
+      ['布林中軌', t.bbMiddle ?? '—'],
+      ['布林下軌', t.bbLower ?? '—'],
+      ['布林位置', t.bbPosition != null ? t.bbPosition+'%' : '—'],
+      ['均線排列', `<span class="${(t.maAlignment||'').includes('多')?'up':(t.maAlignment||'').includes('空')?'down':'neutral'}">${t.maAlignment??'—'}</span>`],
+    ];
+    document.getElementById('techStats').innerHTML = techRows.map(([l,v])=>
+      `<div class="stat-row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('');
+
+    // 均線
+    const maRows = [
+      ['MA 5', t.ma5], ['MA 10', t.ma10], ['MA 20', t.ma20],
+      ['MA 60', t.ma60], ['MA 120', t.ma120]
+    ].filter(([,v])=>v!=null);
+    const cur = s.currentPrice;
+    document.getElementById('maStats').innerHTML = maRows.map(([l,v])=>{
+      const diff = cur && v ? ((cur-v)/v*100).toFixed(2) : null;
+      const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : '';
+      return `<div class="stat-row"><span class="label">${l}</span><span class="value">${v} ${diff!=null?`<span class="${cls} small">${diff>0?'+':''}${diff}%</span>`:''}</span></div>`;
+    }).join('') || '<div class="text-muted small">技術面未啟用</div>';
+
+    // 基本面
+    const fundRows = [
+      ['今日股價', s.currentPrice],
+      ['本益比', s.peRatio?.toFixed(1)+'x'],
+      ['EPS', s.trailingEPS],
+      ['殖利率', s.dividendYield ? (s.dividendYield*100).toFixed(2)+'%' : null],
+      ['股利', s.dividendRate],
+      ['除息日', s.exDividendDate ? new Date(s.exDividendDate*1000).toLocaleDateString('zh-TW') : null],
+      ['52週高', s.fiftyTwoWeekHigh],
+      ['52週低', s.fiftyTwoWeekLow],
+      ['毛利率', s.grossMargins ? (s.grossMargins*100).toFixed(1)+'%' : null],
+      ['營收成長', s.revenueGrowth ? (s.revenueGrowth*100).toFixed(1)+'%' : null],
+    ].filter(([,v])=>v!=null);
+    document.getElementById('fundStats').innerHTML = fundRows.map(([l,v])=>
+      `<div class="stat-row"><span class="label">${l}</span><span class="value">${v}</span></div>`).join('');
+
+  } catch(e) { console.error(e); }
+}
+
+// ── 初始化 ────────────────────────────────────────────
+loadInfo();
+loadChart(60, null);
+document.querySelectorAll('.days-btn')[1].classList.add('active');
+document.querySelectorAll('.days-btn')[0].classList.remove('active');
+
+window.addEventListener('resize', () => {
+  ['klineChart','rsiChart','macdChart','kdChart'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el._chart) el._chart.resize(el.clientWidth, el.clientHeight);
+  });
+});
+</script>
+</body>
+</html>

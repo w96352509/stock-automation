@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.local
+*.log
+
+# 根目錄的資料檔由 public/ 版本代替，不需重複 commit
+# （但 public/ 裡的 stock-data.json 和 history/ 要 commit，Netlify 才能讀到）

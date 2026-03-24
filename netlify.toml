@@ -1,0 +1,19 @@
+[build]
+  publish = "public"
+
+# 本地 API fallback → 靜態檔案
+[[redirects]]
+  from = "/api/stocks"
+  to   = "/stock-data.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/history/:symbol"
+  to   = "/history/:symbol.json"
+  status = 200
+
+# Refresh 在 Netlify 上不支援（需本機執行）
+[[redirects]]
+  from = "/api/refresh"
+  to   = "/not-available.json"
+  status = 404

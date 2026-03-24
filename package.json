@@ -1,0 +1,14 @@
+{
+  "name": "stock-automation",
+  "version": "1.0.0",
+  "description": "台股自動化資料抓取系統",
+  "main": "fetch_data.js",
+  "scripts": {
+    "fetch": "node fetch_data.js",
+    "start": "node fetch_data.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "yahoo-finance2": "2.11.3"
+  }
+}

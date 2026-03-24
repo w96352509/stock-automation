@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股市儀表板</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --green: #3fb950; --red: #f85149; --yellow: #d29922; --blue: #58a6ff; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; }
+  .navbar { background: var(--card) !important; border-bottom: 1px solid var(--border); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+  .filter-panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+  .form-control, .form-select { background: #21262d; border: 1px solid var(--border); color: var(--text); }
+  .form-control:focus, .form-select:focus { background: #21262d; border-color: var(--blue); color: var(--text); box-shadow: 0 0 0 3px rgba(88,166,255,.15); }
+  .form-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .up   { color: var(--green); }
+  .down { color: var(--red);   }
+  .neutral { color: var(--muted); }
+  .badge-up   { background: rgba(63,185,80,.15); color: var(--green); border: 1px solid rgba(63,185,80,.3); }
+  .badge-down { background: rgba(248,81,73,.15); color: var(--red);   border: 1px solid rgba(248,81,73,.3); }
+  .badge-warn { background: rgba(210,153,34,.15); color: var(--yellow); border: 1px solid rgba(210,153,34,.3); }
+  .badge-neutral { background: rgba(139,148,158,.15); color: var(--muted); border: 1px solid rgba(139,148,158,.3); }
+  .stock-card { transition: transform .15s, border-color .15s; cursor: pointer; }
+  .stock-card:hover { transform: translateY(-2px); border-color: var(--blue) !important; }
+  .price-big { font-size: 28px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .stat-value { font-size: 15px; font-weight: 600; }
+  .indicator-bar { height: 6px; border-radius: 3px; background: var(--border); position: relative; overflow: hidden; }
+  .indicator-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+  #refreshLog { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 13px; max-height: 200px; overflow-y: auto; display: none; }
+  .log-line { color: var(--green); margin: 2px 0; }
+  .spinner-border-sm { width: 14px; height: 14px; }
+  .no-results { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark px-4 py-2 mb-4">
+  <span class="navbar-brand fw-bold"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>股市儀表板</span>
+  <div class="d-flex align-items-center gap-3">
+    <span id="lastUpdate" class="text-muted small"></span>
+    <button class="btn btn-sm btn-outline-primary" onclick="refreshData()">
+      <i class="bi bi-arrow-clockwise me-1"></i>更新資料
+    </button>
+  </div>
+</nav>
+
+<div class="container-fluid px-4">
+
+  <!-- 篩選面板 -->
+  <div class="filter-panel">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-funnel me-2"></i>篩選條件</h6>
+      <button class="btn btn-sm btn-outline-secondary" onclick="resetFilter()">重設</button>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">均線排列</label>
+        <select class="form-select form-select-sm" id="f-ma">
+          <option value="">全部</option>
+          <option value="多頭排列">多頭排列 ↑</option>
+          <option value="空頭排列">空頭排列 ↓</option>
+          <option value="均線糾結">均線糾結</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">RSI 狀態</label>
+        <select class="form-select form-select-sm" id="f-rsi">
+          <option value="">全部</option>
+          <option value="超買">超買 (≥80)</option>
+          <option value="偏強">偏強 (70-80)</option>
+          <option value="中性">中性</option>
+          <option value="偏弱">偏弱 (30-20)</option>
+          <option value="超賣">超賣 (≤20)</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">MACD</label>
+        <select class="form-select form-select-sm" id="f-macd">
+          <option value="">全部</option>
+          <option value="多頭">MACD 多頭</option>
+          <option value="空頭">MACD 空頭</option>
+          <option value="翻多">即將翻多</option>
+          <option value="翻空">即將翻空</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">本益比 ≤</label>
+        <input type="number" class="form-control form-control-sm" id="f-pe" placeholder="例：30">
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">殖利率 ≥ (%)</label>
+        <input type="number" class="form-control form-control-sm" id="f-yield" placeholder="例：3" step="0.1">
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label">漲跌幅</label>
+        <select class="form-select form-select-sm" id="f-change">
+          <option value="">全部</option>
+          <option value="up5">大漲 (≥+5%)</option>
+          <option value="up">上漲</option>
+          <option value="down">下跌</option>
+          <option value="down3">大跌 (≤-3%)</option>
+        </select>
+      </div>
+    </div>
+    <div class="mt-3 d-flex align-items-center gap-2">
+      <button class="btn btn-primary btn-sm px-4" onclick="applyFilter()"><i class="bi bi-search me-1"></i>篩選</button>
+      <span id="filterResult" class="text-muted small"></span>
+    </div>
+  </div>
+
+  <!-- 更新 Log -->
+  <div id="refreshLog" class="mb-3"></div>
+
+  <!-- 股票卡片 -->
+  <div id="stockGrid" class="row g-3"></div>
+  <div id="noResults" class="no-results" style="display:none">
+    <i class="bi bi-search fs-1 mb-3 d-block"></i>
+    <p>沒有符合條件的股票</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let allStocks = [];
+
+// ── 載入資料 ─────────────────────────────────────────
+async function loadData() {
+  try {
+    const res = await fetch('/api/stocks');
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    allStocks = Object.values(data.stocks);
+    document.getElementById('lastUpdate').textContent = '最後更新：' + (data.fetchedDate || '—');
+    applyFilter();
+  } catch (e) {
+    document.getElementById('stockGrid').innerHTML =
+      `<div class="col-12 text-center py-5 text-danger"><i class="bi bi-exclamation-circle fs-1 d-block mb-2"></i>${e.message}</div>`;
+  }
+}
+
+// ── 篩選 ──────────────────────────────────────────────
+function applyFilter() {
+  const ma     = document.getElementById('f-ma').value;
+  const rsi    = document.getElementById('f-rsi').value;
+  const macd   = document.getElementById('f-macd').value;
+  const pe     = parseFloat(document.getElementById('f-pe').value);
+  const yld    = parseFloat(document.getElementById('f-yield').value);
+  const change = document.getElementById('f-change').value;
+
+  let filtered = allStocks.filter(s => {
+    if (!s.fetchSuccess) return false;
+    const t = s.technical || {};
+    const cp = (s.changePercent || 0) * 100;
+
+    if (ma   && !(t.maAlignment || '').includes(ma)) return false;
+    if (rsi  && !(t.rsiStatus  || '').includes(rsi)) return false;
+    if (macd && !(t.macdStatus || '').includes(macd.replace('多頭','多頭').replace('空頭','空頭'))) return false;
+    if (!isNaN(pe)  && s.peRatio && s.peRatio > pe) return false;
+    if (!isNaN(yld) && s.dividendYield && (s.dividendYield * 100) < yld) return false;
+    if (change === 'up5'  && cp < 5)  return false;
+    if (change === 'up'   && cp <= 0) return false;
+    if (change === 'down' && cp >= 0) return false;
+    if (change === 'down3' && cp > -3) return false;
+    return true;
+  });
+
+  document.getElementById('filterResult').textContent =
+    `找到 ${filtered.length} / ${allStocks.length} 支`;
+  renderCards(filtered);
+}
+
+function resetFilter() {
+  ['f-ma','f-rsi','f-macd','f-change'].forEach(id => document.getElementById(id).value = '');
+  ['f-pe','f-yield'].forEach(id => document.getElementById(id).value = '');
+  applyFilter();
+}
+
+// ── 渲染卡片 ──────────────────────────────────────────
+function renderCards(stocks) {
+  const grid = document.getElementById('stockGrid');
+  const noRes = document.getElementById('noResults');
+  if (!stocks.length) { grid.innerHTML = ''; noRes.style.display = ''; return; }
+  noRes.style.display = 'none';
+
+  grid.innerHTML = stocks.map(s => {
+    const t = s.technical || {};
+    const cp = s.changePercent ? (s.changePercent * 100) : null;
+    const isUp = cp > 0, isDown = cp < 0;
+    const priceClass = isUp ? 'up' : isDown ? 'down' : 'neutral';
+    const changeStr = cp !== null ? (isUp ? '+' : '') + cp.toFixed(2) + '%' : '—';
+
+    // 警示 badges
+    const alerts = [];
+    if (cp >= 5)  alerts.push('<span class="tag badge-warn">🟡 漲幅警示</span>');
+    if (cp <= -3) alerts.push('<span class="tag badge-down">🔴 跌幅警示</span>');
+    if ((t.rsiStatus||'').includes('超買')) alerts.push('<span class="tag badge-down">RSI超買</span>');
+    if ((t.rsiStatus||'').includes('超賣')) alerts.push('<span class="tag badge-up">RSI超賣</span>');
+
+    // 指標列
+    const rsiVal = t.rsi14 ?? null;
+    const rsiColor = rsiVal >= 70 ? '#f85149' : rsiVal <= 30 ? '#3fb950' : '#58a6ff';
+    const rsiPct = rsiVal !== null ? Math.min(100, rsiVal) : 0;
+
+    const kVal = t.K ?? null;
+    const kColor = kVal >= 80 ? '#f85149' : kVal <= 20 ? '#3fb950' : '#58a6ff';
+
+    return `
+    <div class="col-12 col-sm-6 col-xl-4">
+      <div class="card stock-card p-3 h-100" onclick="openStock('${s.symbol}','${s.name}')">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <div class="fw-bold">${s.name}</div>
+            <div class="text-muted small">${s.symbol}</div>
+          </div>
+          <div class="text-end">
+            <div class="price-big ${priceClass}">${s.currentPrice ?? '—'}</div>
+            <div class="${priceClass} small fw-semibold">${changeStr}</div>
+          </div>
+        </div>
+
+        ${alerts.length ? `<div class="mb-2">${alerts.join('')}</div>` : ''}
+
+        <!-- 基本面 -->
+        <div class="row g-2 mb-3">
+          ${statBox('本益比', s.peRatio ? s.peRatio.toFixed(1)+'x' : '—')}
+          ${statBox('殖利率', s.dividendYield ? (s.dividendYield*100).toFixed(2)+'%' : '—')}
+          ${statBox('EPS', s.trailingEPS ? s.trailingEPS.toFixed(2) : '—')}
+          ${statBox('市值', fmtCap(s.marketCap))}
+        </div>
+
+        <!-- 技術面 -->
+        ${t.maAlignment ? `
+        <div class="mb-2">
+          <span class="stat-label">均線排列</span>
+          <span class="ms-2 small fw-semibold ${t.maAlignment.includes('多') ? 'up' : t.maAlignment.includes('空') ? 'down' : 'neutral'}">
+            ${t.maAlignment}
+          </span>
+        </div>
+        <div class="mb-1 d-flex justify-content-between">
+          <span class="stat-label">RSI ${rsiVal ?? '—'}</span>
+          <span class="small" style="color:${rsiColor}">${t.rsiStatus || ''}</span>
+        </div>
+        <div class="indicator-bar mb-2">
+          <div class="indicator-fill" style="width:${rsiPct}%;background:${rsiColor}"></div>
+        </div>
+        <div class="d-flex justify-content-between small text-muted">
+          <span>KD ${kVal ?? '—'} / ${t.D ?? '—'}</span>
+          <span>${t.macdStatus || ''}</span>
+        </div>
+        ` : '<div class="text-muted small text-center py-2">技術面未啟用</div>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function statBox(label, value) {
+  return `<div class="col-6"><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>`;
+}
+function fmtCap(v) {
+  if (!v) return '—';
+  if (v >= 1e12) return (v/1e12).toFixed(1) + 'T';
+  if (v >= 1e8)  return (v/1e8).toFixed(0) + '億';
+  return (v/1e6).toFixed(0) + 'M';
+}
+
+// ── 開啟個股 ──────────────────────────────────────────
+function openStock(symbol, name) {
+  window.location.href = `stock.html?symbol=${encodeURIComponent(symbol)}&name=${encodeURIComponent(name)}`;
+}
+
+// ── 更新資料 ──────────────────────────────────────────
+async function refreshData() {
+  const log = document.getElementById('refreshLog');
+  log.style.display = 'block';
+  log.innerHTML = '<div class="log-line">🚀 開始更新資料...</div>';
+
+  const res = await fetch('/api/refresh', { method: 'POST' });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value);
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        const msg = line.slice(6);
+        if (msg === '__DONE__') { await loadData(); return; }
+        log.innerHTML += `<div class="log-line">${msg}</div>`;
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+  }
+}
+
+// ── 初始化 ────────────────────────────────────────────
+loadData();
+
+// 篩選條件即時套用
+['f-ma','f-rsi','f-macd','f-change'].forEach(id =>
+  document.getElementById(id).addEventListener('change', applyFilter));
+</script>
+</body>
+</html>
