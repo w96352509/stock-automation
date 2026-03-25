@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>股市自動早報系統</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    header { background: linear-gradient(135deg, #1e3a5f, #0f172a); padding: 32px 24px; border-bottom: 1px solid #1e293b; }
+    header h1 { font-size: 28px; font-weight: 700; color: #38bdf8; margin-bottom: 6px; }
+    header p { color: #94a3b8; font-size: 14px; }
+    .badge { display: inline-block; background: #064e3b; color: #34d399; font-size: 11px; padding: 2px 8px; border-radius: 9999px; margin-left: 10px; vertical-align: middle; }
+    .container { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .card h3 { font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+    .stock-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1e293b; }
+    .stock-row:last-child { border-bottom: none; }
+    .stock-name { font-weight: 500; }
+    .stock-code { font-size: 12px; color: #64748b; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; }
+    .tag-semi { background: #1e3a5f; color: #7dd3fc; }
+    .tag-etf { background: #1e3a2f; color: #6ee7b7; }
+    .tag-us { background: #3b1f2b; color: #f9a8d4; }
+    .section-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #f1f5f9; }
+    .supply-chain { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .chain-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chain-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+    .chain-item .arrow { color: #38bdf8; margin: 0 6px; }
+    .command-box { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 16px; font-family: monospace; font-size: 13px; color: #a3e635; margin: 12px 0; white-space: pre-wrap; position: relative; }
+    .copy-btn { position: absolute; top: 10px; right: 10px; background: #334155; border: none; color: #94a3b8; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .copy-btn:hover { background: #475569; color: #e2e8f0; }
+    .step { display: flex; gap: 16px; margin-bottom: 20px; }
+    .step-num { background: #38bdf8; color: #0f172a; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; margin-top: 2px; }
+    .step-content h4 { font-weight: 600; margin-bottom: 4px; }
+    .step-content p { color: #94a3b8; font-size: 14px; }
+    .wikilink { color: #38bdf8; background: #0c2a3e; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    .alert-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #1e293b; font-size: 14px; }
+    .alert-row:last-child { border-bottom: none; }
+    .alert-icon { margin-right: 6px; }
+    footer { text-align: center; padding: 32px; color: #475569; font-size: 13px; border-top: 1px solid #1e293b; }
+  </style>
+</head>
+<body>
+<header>
+  <div style="max-width:900px;margin:0 auto;">
+    <h1>📊 股市自動早報系統 <span class="badge">● 運行中</span></h1>
+    <p>每日自動搜尋 · 供應鏈連動分析 · 自動存入 Notion｜Powered by Claude + CoWORK</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 追蹤清單 -->
+  <div class="section-title">📌 目前追蹤清單</div>
+  <div class="grid">
+    <div class="card">
+      <h3>半導體</h3>
+      <div class="stock-row">
+        <div><div class="stock-name">台積電</div><div class="stock-code">2330.TW</div></div>
+        <span class="tag tag-semi">半導體</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>ETF</h3>
+      <div class="stock-row">
+        <div><div class="stock-name">國泰永續高股息</div><div class="stock-code">00878.TW</div></div>
+        <span class="tag tag-etf">ETF</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>美股</h3>
+      <div class="stock-row">
+        <div><div class="stock-name">Apple</div><div class="stock-code">AAPL</div></div>
+        <span class="tag tag-us">美股</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 供應鏈連動 -->
+  <div class="supply-chain">
+    <div class="section-title">🔗 供應鏈連動監控</div>
+    <p style="color:#94a3b8;font-size:14px;margin-bottom:12px;">當以下關鍵字出現在新聞中，自動分析影響範圍</p>
+    <div class="chain-row">
+      <div class="chain-item"><span class="wikilink">[[CoWoS]]</span><span class="arrow">→</span>台積電・日月光</div>
+      <div class="chain-item"><span class="wikilink">[[HBM]]</span><span class="arrow">→</span>台積電・SK海力士</div>
+      <div class="chain-item"><span class="wikilink">[[AI伺服器]]</span><span class="arrow">→</span>廣達・緯創・英業達</div>
+      <div class="chain-item"><span class="wikilink">[[EUV]]</span><span class="arrow">→</span>台積電・漢民科技</div>
+    </div>
+  </div>
+
+  <!-- 警示設定 -->
+  <div class="card" style="margin-bottom:24px;">
+    <div class="section-title">⚡ 警示設定</div>
+    <div class="alert-row"><span><span class="alert-icon">🔴</span>單日跌幅超過 3%</span><span style="color:#f87171;">觸發警示</span></div>
+    <div class="alert-row"><span><span class="alert-icon">🟡</span>單日漲幅超過 5%</span><span style="color:#fbbf24;">標記注意</span></div>
+    <div class="alert-row"><span><span class="alert-icon">📌</span>財報 / 法說會消息</span><span style="color:#a78bfa;">特別標注</span></div>
+    <div class="alert-row"><span><span class="alert-icon">🔗</span>供應鏈關鍵字出現</span><span style="color:#38bdf8;">連動分析</span></div>
+  </div>
+
+  <!-- 使用教學 -->
+  <div class="section-title">🚀 使用方式</div>
+  <div class="card" style="margin-bottom:24px;">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h4>手動立即執行</h4>
+        <p>在 Claude Code 對話框貼上以下指令：</p>
+        <div class="command-box" id="cmd1">請讀取 config/STOCK-CONFIG.md 和 config/WORKFLOW.md，執行今日股市分析，結果存入 Notion<button class="copy-btn" onclick="copyText('cmd1')">複製</button></div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h4>設定每天自動執行（CoWORK 排程）</h4>
+        <p>在 Claude Desktop → Scheduled Tasks → New Task，貼入上方指令，設定時間為每天 08:00</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h4>修改追蹤股票</h4>
+        <p>只需修改 <code style="color:#a3e635;">config/STOCK-CONFIG.md</code> 的股票清單表格，下次執行自動套用</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 報告格式預覽 -->
+  <div class="section-title">📋 輸出報告格式</div>
+  <div class="command-box">📅 2025-03-25 股市早報
+━━━━━━━━━━━━━━━━
+📌 台積電（2330.TW）
+新聞：輝達 H200 訂單持續擴大，台積電 CoWoS 產能吃緊
+方向：利多 📈
+供應鏈：[[CoWoS]] 需求帶動，日月光封裝同步受益 🔗
+
+📌 國泰永續高股息（00878.TW）
+新聞：今日無重大消息
+方向：中性 ➡️
+
+📌 Apple（AAPL）
+新聞：Apple Intelligence 功能擴展至更多地區
+方向：利多 📈
+供應鏈：台積電 3nm 晶片需求穩定 🔗
+
+━━━━━━━━━━━━━━━━
+🌐 今日整體市場氣氛：AI 題材持續發酵，半導體族群偏多
+🔗 今日供應鏈熱門主題：[[CoWoS]] 影響台積電、日月光
+👀 最值得關注：台積電，CoWoS 訂單擴大訊號明確</div>
+
+</div>
+
+<footer>
+  股市自動早報系統 · 由 Claude + CoWORK 驅動 · 資料僅供參考，不構成投資建議
+</footer>
+
+<script>
+function copyText(id) {
+  const el = document.getElementById(id);
+  const text = el.innerText.replace('複製', '').trim();
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = el.querySelector('.copy-btn');
+    btn.textContent = '已複製！';
+    setTimeout(() => btn.textContent = '複製', 2000);
+  });
+}
+</script>
+</body>
+</html>
